@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ToggleOn
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -148,10 +149,10 @@ fun CredentialsDialog(title: String, name: String, code: String, mobile: String,
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { copyText(ctx, "Vendor sign-in", msg) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Copy") }
-                    OutlinedButton(onClick = { whatsapp(ctx, whatsappNo?.takeIf { it.isNotBlank() } ?: mobile, msg) }, modifier = Modifier.weight(1f)) { Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("WhatsApp") }
+                    ActionTile("Copy", Icons.Filled.ContentCopy, C.Brand, Modifier.weight(1f)) { copyText(ctx, "Vendor sign-in", msg) }
+                    ActionTile("WhatsApp", Icons.AutoMirrored.Filled.Send, C.Teal, Modifier.weight(1f)) { whatsapp(ctx, whatsappNo?.takeIf { it.isNotBlank() } ?: mobile, msg) }
+                    ActionTile("Share", Icons.Filled.Share, C.Info, Modifier.weight(1f)) { shareText(ctx, msg, "Send sign-in details") }
                 }
-                OutlinedButton(onClick = { shareText(ctx, msg, "Send sign-in details") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Share (SMS, email…)") }
             }
         },
         confirmButton = { Button(onClick = onDone) { Text("Done") } })
@@ -286,22 +287,18 @@ fun VendorDetailScreen(nav: NavHostController, id: Int) {
                             }
                             val phone = pr?.mobile ?: v.phone
                             ActionRow {
-                                phone?.takeIf { it.isNotBlank() }?.let { p -> OutlinedButton(onClick = { dial(ctx, p) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Call, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Call") } }
-                                (pr?.whatsapp ?: phone)?.takeIf { it.isNotBlank() }?.let { p -> OutlinedButton(onClick = { whatsapp(ctx, p) }, modifier = Modifier.weight(1f)) { Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("WhatsApp") } }
-                                (pr?.email ?: v.email)?.takeIf { it.isNotBlank() }?.let { e -> OutlinedButton(onClick = { email(ctx, e) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Email, null, Modifier.size(18.dp)) } }
+                                phone?.takeIf { it.isNotBlank() }?.let { p -> ActionTile("Call", Icons.Filled.Call, C.Success, Modifier.weight(1f)) { dial(ctx, p) } }
+                                (pr?.whatsapp?.takeIf { it.isNotBlank() } ?: phone)?.takeIf { it.isNotBlank() }?.let { p -> ActionTile("WhatsApp", Icons.AutoMirrored.Filled.Send, C.Teal, Modifier.weight(1f)) { whatsapp(ctx, p) } }
+                                (pr?.email ?: v.email)?.takeIf { it.isNotBlank() }?.let { e -> ActionTile("Email", Icons.Filled.Email, C.Info, Modifier.weight(1f)) { email(ctx, e) } }
                             }
                             HorizontalDivider(Modifier.padding(top = 12.dp), color = C.Border)
                             if (v.isIndependent) ActionRow {
-                                Button(onClick = { nav.navigate("vendor/$id/edit") }, enabled = !busy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
-                                    Icon(Icons.Filled.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Edit") }
-                                OutlinedButton(onClick = { changeStatus = true }, enabled = !busy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
-                                    Icon(Icons.Filled.ToggleOn, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Status") }
-                                OutlinedButton(onClick = { askReset = true }, enabled = !busy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = C.Danger)) {
-                                    Icon(Icons.Filled.Key, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Reset") }
+                                ActionTile("Edit", Icons.Filled.Edit, C.Brand, Modifier.weight(1f), enabled = !busy) { nav.navigate("vendor/$id/edit") }
+                                ActionTile("Status", Icons.Filled.ToggleOn, C.Warning, Modifier.weight(1f), enabled = !busy) { changeStatus = true }
+                                ActionTile("Reset", Icons.Filled.Key, C.Danger, Modifier.weight(1f), enabled = !busy) { askReset = true }
                             } else ActionRow {
-                                Button(onClick = { edit = true }, enabled = !busy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("Edit % / status") }
-                                if (v.ownerId > 0) OutlinedButton(onClick = { nav.navigate("owner/${v.ownerId}") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("Owner details") }
+                                ActionTile("Edit % / status", Icons.Filled.Edit, C.Brand, Modifier.weight(1f), enabled = !busy) { edit = true }
+                                if (v.ownerId > 0) ActionTile("Owner details", Icons.Filled.Storefront, C.Info, Modifier.weight(1f)) { nav.navigate("owner/${v.ownerId}") }
                             }
                         }
                     }
@@ -375,8 +372,8 @@ fun VendorDetailScreen(nav: NavHostController, id: Int) {
                             item(key = "c${c.id}") {
                                 AppCard {
                                     Column {
-                                        PersonRow(c.referredName ?: "—", "C-${c.id} · ${c.invoiceNumber ?: ""} · ${date(c.paymentConfirmedAt)}") { StatusChip(c.status, c.statusLabel) }
-                                        Spacer(Modifier.size(6.dp))
+                                        PersonRow(c.referredName ?: "—", "C-${c.id} · ${c.invoiceNumber ?: ""} · ${date(c.paymentConfirmedAt)}")
+                                        Row(Modifier.padding(start = 54.dp, top = 4.dp, bottom = 4.dp)) { StatusChip(c.status, c.statusLabel) }
                                         InfoRow("Renewal", money(c.renewalAmount) + if (c.eligibleAmount != c.renewalAmount) " (eligible ${money(c.eligibleAmount)})" else "")
                                         InfoRow("Commission", "${money(c.commissionAmount)} · ${pct(c.commissionPercent)}", C.BrandDark, bold = true)
                                         if (c.status == "paid" || c.paidAt != null) InfoRow("Paid", date(c.paidAt) + (c.payoutMethod?.let { " · ${payoutMethodLabel(it)}" } ?: "") + (c.payoutReference?.let { " · $it" } ?: ""), C.Success)
@@ -401,10 +398,8 @@ fun VendorDetailScreen(nav: NavHostController, id: Int) {
                             item(key = "r${r.ownerId}-${r.referralDate}") {
                                 AppCard(onClick = if (r.ownerId > 0) ({ nav.navigate("owner/${r.ownerId}") }) else null) {
                                     Column {
-                                        PersonRow(r.ownerName, "Referred ${date(r.referralDate)}" + if (r.referralType == "owner") " (before becoming a vendor)" else "") {
-                                            StatusChip(r.commissionStatus, r.commissionLabel)
-                                        }
-                                        Spacer(Modifier.size(6.dp))
+                                        PersonRow(r.ownerName, "Referred ${date(r.referralDate)}" + if (r.referralType == "owner") " (before becoming a vendor)" else "")
+                                        Row(Modifier.padding(start = 54.dp, top = 4.dp, bottom = 4.dp)) { StatusChip(r.commissionStatus, r.commissionLabel) }
                                         InfoRow("Trial", r.trialStatus)
                                         InfoRow("Renewal", (r.renewalLabel ?: "—") + if (r.renewalAmount > 0) " · ${money(r.renewalAmount)}" else "")
                                         InfoRow("Payment", r.paymentLabel, statusColors(r.paymentStatus).first)

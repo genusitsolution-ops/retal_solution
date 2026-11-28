@@ -124,9 +124,9 @@ fun OwnerDetailScreen(nav: NavHostController, id: Int) {
                             InfoRow("Last sign-in", dateTime(d.lastLogin))
                             InfoRow("Referral code", d.referralCode)
                             ActionRow {
-                                d.phone?.takeIf { it.isNotBlank() }?.let { p -> OutlinedButton(onClick = { dial(ctx, p) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Call, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Call") } }
-                                d.phone?.takeIf { it.isNotBlank() }?.let { p -> OutlinedButton(onClick = { whatsapp(ctx, p) }, modifier = Modifier.weight(1f)) { Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("WhatsApp") } }
-                                d.email?.takeIf { it.isNotBlank() }?.let { e -> OutlinedButton(onClick = { email(ctx, e) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Email, null, Modifier.size(18.dp)) } }
+                                d.phone?.takeIf { it.isNotBlank() }?.let { p -> ActionTile("Call", Icons.Filled.Call, C.Success, Modifier.weight(1f)) { dial(ctx, p) } }
+                                d.phone?.takeIf { it.isNotBlank() }?.let { p -> ActionTile("WhatsApp", Icons.AutoMirrored.Filled.Send, C.Teal, Modifier.weight(1f)) { whatsapp(ctx, p) } }
+                                d.email?.takeIf { it.isNotBlank() }?.let { e -> ActionTile("Email", Icons.Filled.Email, C.Info, Modifier.weight(1f)) { email(ctx, e) } }
                             }
                             ActionRow {
                                 if (d.signupStatus == "pending") SmallText("Waiting for approval — approve or reject it under Approvals.", C.Warning)

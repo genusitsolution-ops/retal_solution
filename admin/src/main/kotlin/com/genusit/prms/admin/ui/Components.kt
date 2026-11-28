@@ -238,6 +238,17 @@ fun PersonRow(name: String, subtitle: String?, trailing: @Composable () -> Unit 
     }
 }
 
+/** Small square action: icon over a short label (fits five across even on a 320dp phone). */
+@Composable
+fun ActionTile(label: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = if (enabled) .08f else .04f))
+        .clickable(enabled = enabled, onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(icon, null, tint = if (enabled) color else C.Muted, modifier = Modifier.size(20.dp))
+        Text(label, color = if (enabled) color else C.Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    }
+}
+
 @Composable
 fun InfoRow(label: String, value: String?, valueColor: Color = Color.Unspecified, bold: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {

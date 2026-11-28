@@ -222,7 +222,7 @@ check("create_independent sent with every detail", p.get("action") == "create_in
       and p.get("upi_id") == "meena@okbank" and p.get("city") == "Nagpur" and p.get("pincode") == "440001" and p.get("status") == "active"
       and p.get("vendor_can_edit_payment") is False and p.get("password") == "", p)
 check("sign-in details shown once: code, mobile, temporary password", find("Vendor registered") and find("VEN10101") and find("TEMP8421") and find("9876501234"), texts())
-check("share buttons: Copy / WhatsApp / Share", find("Copy") and find("WhatsApp") and find("Share (SMS, email…)"), texts())
+check("share buttons: Copy / WhatsApp / Share", find("Copy") and find("WhatsApp") and find("Share"), texts())
 shot("16-vendor-registered")
 tap("Done"); time.sleep(2)
 
