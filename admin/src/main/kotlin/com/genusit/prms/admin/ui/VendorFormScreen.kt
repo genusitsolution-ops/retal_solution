@@ -142,9 +142,11 @@ fun VendorFormScreen(nav: NavHostController, id: Int?) {
             item { if (loadError != null) AppCard { SmallText(loadError!!, C.Danger) } else LoadContent<Unit>(Load.Loading, {}) {} }
             return@Page
         }
-        if (tried && errors.isNotEmpty()) item { Banner("Please correct the ${errors.size} highlighted field(s).") }
-        serverError?.let { item { Banner(it) } }
-        item {
+        // Every item has a fixed key: the messages above the form come and go while the admin types, and without keys
+        // the list would re-create the field being typed in (the keyboard focus jumped away after one character).
+        if (tried && errors.isNotEmpty()) item(key = "check") { Banner("Please correct the ${errors.size} highlighted field(s).") }
+        serverError?.let { item(key = "server") { Banner(it) } }
+        item(key = "details") {
             FormSection("Vendor details") {
                 F("full_name", "Full name", required = true, caps = KeyboardCapitalization.Words)
                 F("mobile", "Mobile number (login)", required = true, keyboard = KeyboardType.Phone, hint = "10 digits", help = "The vendor signs in with this number or the vendor code.")
@@ -152,7 +154,7 @@ fun VendorFormScreen(nav: NavHostController, id: Int?) {
                 F("email", "Email", keyboard = KeyboardType.Email)
             }
         }
-        item {
+        item(key = "address") {
             FormSection("Address") {
                 F("address", "Address", required = true, multiline = true, caps = KeyboardCapitalization.Sentences)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -162,7 +164,7 @@ fun VendorFormScreen(nav: NavHostController, id: Int?) {
                 F("state", "State", required = true, caps = KeyboardCapitalization.Words)
             }
         }
-        item {
+        item(key = "commission") {
             FormSection("Commission") {
                 F("commission_percent", "Commission %", required = true, keyboard = KeyboardType.Decimal, hint = "e.g. 10",
                     help = "Earned on every confirmed renewal of an owner who registers with this vendor's code." + if (!creating) " A new % applies from now on." else "")
@@ -173,7 +175,7 @@ fun VendorFormScreen(nav: NavHostController, id: Int?) {
                 }
             }
         }
-        item {
+        item(key = "payment") {
             FormSection("Payment details (for payouts)") {
                 Text("Preferred payout method", style = MaterialTheme.typography.labelMedium, color = C.Muted)
                 Chips(PayoutMethods, values["payout_method"] ?: "upi") { values["payout_method"] = it }
@@ -192,14 +194,14 @@ fun VendorFormScreen(nav: NavHostController, id: Int?) {
                 }
             }
         }
-        item {
+        item(key = "signin") {
             FormSection(if (creating) "Sign-in" else "Notes") {
                 if (creating) F("password", "Temporary password", keyboard = KeyboardType.Password,
                     help = "Leave empty to generate a secure one. The vendor must change it at the first sign-in.")
                 F("remarks", "Remarks (internal)", multiline = true)
             }
         }
-        item {
+        item(key = "save") {
             Button(onClick = { submit() }, enabled = !busy, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(52.dp).testTag("vf_save")) {
                 if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                 else Text(if (creating) "Register vendor" else "Save changes")
