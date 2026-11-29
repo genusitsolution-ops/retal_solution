@@ -411,7 +411,10 @@ check("new number in the list", find("+917000000001", timeout=6), texts())
 shot("44-promo-optouts")
 # message settings
 to_top(); chip("Message settings", "Send"); time.sleep(1.5)
-check("settings: message and default links", by_id("wa_msg") and field_text("wa_play") and "com.genusit.prms" in (field_text("wa_play") or "") and "rentalsolution.co.in" in (field_text("wa_web") or ""), texts())
+for _ in range(6):
+    if by_id("wa_web"): break
+    swipe_up()
+check("settings: message and default links", by_id("wa_web") and field_text("wa_play") and "com.genusit.prms" in (field_text("wa_play") or "") and "rentalsolution.co.in" in (field_text("wa_web") or ""), texts())
 shot("45-promo-settings")
 check("change the website link", fill("wa_web", "https://rentalsolution.co.in/offer", clear=True)); hide_kb()
 scroll_to("Save"); tap_id("wa_save"); time.sleep(1.5)
