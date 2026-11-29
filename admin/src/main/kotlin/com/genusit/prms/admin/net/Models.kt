@@ -95,7 +95,11 @@ object FlexInt : KSerializer<Int> {
     @SerialName("referred_by") val referredBy: ReferredBy? = null,
     val vendor: OwnerVendor? = null,
     @SerialName("recent_payments") val recentPayments: List<OwnerPaymentBrief> = emptyList(),
+    /** The password was reset by the Super Admin and the owner has not set a new one yet. */
+    @SerialName("must_change_password") val mustChangePassword: Boolean = false,
 )
+/** Answer to "reset_password" for an owner. [password] is only there when the server generated it (shown once). */
+@Serializable data class OwnerPasswordReset(val id: Int = 0, val phone: String? = null, val generated: Boolean = true, val password: String? = null)
 @Serializable data class SubscriptionInfo(
     val state: String = "", @SerialName("package_name") val packageName: String? = null, @SerialName("start_date") val startDate: String? = null,
     @SerialName("end_date") val endDate: String? = null, @SerialName("days_left") val daysLeft: Int = 0,

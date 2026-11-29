@@ -135,10 +135,14 @@ fun longToday(): String = LocalDate.now().format(DateTimeFormatter.ofPattern("EE
 /* ── phone / share helpers (nothing is sent by the app itself; the admin's own apps open) ── */
 fun dial(ctx: Context, phone: String) = try { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))) } catch (e: Exception) {}
 fun email(ctx: Context, to: String) = try { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$to"))) } catch (e: Exception) {}
-fun whatsapp(ctx: Context, phone: String, text: String = "") = try {
+fun whatsapp(ctx: Context, phone: String, text: String = ""): Boolean = try {
     val digits = phone.filter { it.isDigit() }.let { if (it.length == 10) "91$it" else it }
-    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits" + if (text.isNotEmpty()) "?text=" + Uri.encode(text) else "")))
-} catch (e: Exception) {}
+    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits" + if (text.isNotEmpty()) "?text=" + Uri.encode(text) else ""))); true
+} catch (e: Exception) { false }
+/** Opens the phone's SMS app with the message filled in; returns false when no SMS app can open it. */
+fun sms(ctx: Context, phone: String, text: String): Boolean = try {
+    ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + phone.filter { it.isDigit() || it == '+' })).putExtra("sms_body", text)); true
+} catch (e: Exception) { false }
 fun shareText(ctx: Context, text: String, title: String = "Share") = try {
     ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), title))
 } catch (e: Exception) {}

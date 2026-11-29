@@ -107,6 +107,17 @@ class AdminApi(baseUrl: String, private val tokenProvider: () -> String?, client
     suspend fun owners(q: String, status: String) = get(OwnerList.serializer(), "admin/owners.php", mapOf("q" to q, "status" to status))
     suspend fun owner(id: Int) = get(OwnerDetail.serializer(), "admin/owners.php", mapOf("id" to id.toString()))
     suspend fun setOwnerStatus(id: Int, status: String) = post("admin/owners.php", buildJsonObject { put("action", "status"); put("id", id); put("status", status) })
+    /**
+     * Resets an owner's password. Empty [password]: the server generates a secure temporary one and returns it once.
+     * The owner is signed out everywhere and must choose a new password at the next sign-in. The old password is
+     * never read. Nothing here is logged.
+     */
+    suspend fun resetOwnerPassword(id: Int, password: String): Pair<String, OwnerPasswordReset> {
+        val (msg, data) = postFull("admin/owners.php", buildJsonObject {
+            put("action", "reset_password"); put("id", id); if (password.isNotEmpty()) put("password", password)
+        })
+        return msg to AdminJson.decodeFromJsonElement(OwnerPasswordReset.serializer(), data)
+    }
 
     suspend fun vendors(q: String, status: String) = get(VendorList.serializer(), "admin/vendors.php", mapOf("q" to q, "status" to status))
     suspend fun vendor(id: Int) = get(VendorDetail.serializer(), "admin/vendors.php", mapOf("id" to id.toString()))

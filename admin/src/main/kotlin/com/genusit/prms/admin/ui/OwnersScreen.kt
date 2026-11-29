@@ -13,6 +13,9 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Search
@@ -95,8 +98,28 @@ fun OwnerDetailScreen(nav: NavHostController, id: Int) {
     val state by vm.state.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     var changeStatus by remember { mutableStateOf(false) }
+    var askReset by remember { mutableStateOf(false) }
+    var resetDone by remember { mutableStateOf<ResetDone?>(null) }
     Messages(vm.messages)
     val o = (state as? Load.Data)?.value
+
+    if (askReset && o != null) {
+        FormDialog("Reset password of ${o.fullName}", listOf(Field("password", "New password", keyboard = KeyboardType.Password,
+            hint = "8+ characters, letters and numbers")), "Reset password", danger = true,
+            intro = "The owner is signed out on every device and must choose a new password at the next sign-in. " +
+                "The current password is never shown. You can send the new one to the owner's mobile after this.",
+            options = Triple("New password", "generate", listOf("generate" to "Generate secure", "set" to "Type one")),
+            requiredWhen = mapOf("password" to setOf("set")),
+            onSubmit = { v ->
+                val typed = if (v["_choice"] == "set") v["password"].orEmpty() else ""
+                vm.act({
+                    val (m, r) = api.resetOwnerPassword(o.id, typed)
+                    resetDone = ResetDone(o.fullName, r.phone ?: o.phone, r.password ?: typed)
+                    m
+                })
+            }, onDismiss = { askReset = false })
+    }
+    resetDone?.let { r -> OwnerResetDialog(r) { resetDone = null } }
 
     if (changeStatus && o != null) {
         FormDialog("Change status of ${o.fullName}", emptyList(), "Save",
@@ -123,6 +146,7 @@ fun OwnerDetailScreen(nav: NavHostController, id: Int) {
                             InfoRow("Joined", date(d.createdAt))
                             InfoRow("Last sign-in", dateTime(d.lastLogin))
                             InfoRow("Referral code", d.referralCode)
+                            if (d.mustChangePassword) InfoRow("Password", "Temporary — reset by you, not changed yet", C.Warning)
                             ActionRow {
                                 d.phone?.takeIf { it.isNotBlank() }?.let { p -> ActionTile("Call", Icons.Filled.Call, C.Success, Modifier.weight(1f)) { dial(ctx, p) } }
                                 d.phone?.takeIf { it.isNotBlank() }?.let { p -> ActionTile("WhatsApp", Icons.AutoMirrored.Filled.Send, C.Teal, Modifier.weight(1f)) { whatsapp(ctx, p) } }
@@ -132,6 +156,9 @@ fun OwnerDetailScreen(nav: NavHostController, id: Int) {
                                 if (d.signupStatus == "pending") SmallText("Waiting for approval — approve or reject it under Approvals.", C.Warning)
                                 else androidx.compose.material3.Button(onClick = { changeStatus = true }, enabled = !busy, modifier = Modifier.fillMaxWidth(),
                                     shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) { Text("Change account status") }
+                            }
+                            if (d.signupStatus != "pending") ActionRow {
+                                RedOutlineButton("Reset password", enabled = !busy, modifier = Modifier.fillMaxWidth()) { askReset = true }
                             }
                         }
                     }
@@ -201,4 +228,60 @@ fun OwnerDetailScreen(nav: NavHostController, id: Int) {
             else -> item { LoadContent(s, { vm.load() }) {} }
         }
     }
+}
+
+
+/** The new password, kept only in memory while the dialog is open (never logged or saved). */
+class ResetDone(val name: String, val phone: String?, val password: String)
+
+/** The message the owner receives (sent from the admin's own WhatsApp / SMS; nothing is sent by the server). */
+fun ownerResetMessage(password: String) =
+    "Dear Owner, your Rental Solution account password has been reset by the administrator. Your temporary password is: $password. " +
+        "Please log in using this password and change it immediately after your first login."
+
+/**
+ * Shows the reset result and the state of the message to the owner. The app can only open WhatsApp / SMS with the
+ * message filled in; it cannot see whether it was sent, so it never says "sent".
+ */
+@Composable
+fun OwnerResetDialog(r: ResetDone, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val msg = ownerResetMessage(r.password)
+    // not sent | opened in WhatsApp | opened in SMS | could not open
+    var sent by remember { mutableStateOf("none") }
+    val phone = r.phone?.takeIf { it.isNotBlank() }
+    androidx.compose.material3.AlertDialog(onDismissRequest = {}, containerColor = androidx.compose.ui.graphics.Color.White,
+        title = { Text("Password reset") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${r.name}'s password was changed. They are signed out and must set a new password at the next sign-in.",
+                    color = C.Muted, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                AppCard(padding = 12) {
+                    Column {
+                        Text("Temporary password", color = C.Muted, style = androidx.compose.material3.MaterialTheme.typography.labelMedium)
+                        Text(r.password, style = MonoStyle, color = C.Danger)
+                        Spacer(Modifier.height(6.dp))
+                        Text("Owner's mobile", color = C.Muted, style = androidx.compose.material3.MaterialTheme.typography.labelMedium)
+                        Text(phone ?: "— not on the account", style = MonoStyle)
+                    }
+                }
+                val (statusText, statusColor) = when {
+                    phone == null -> "Message NOT sent: there is no mobile number on this account. Give the password to the owner yourself." to C.Danger
+                    sent == "whatsapp" -> "Message opened in WhatsApp. It is delivered only after you press Send there." to C.Warning
+                    sent == "sms" -> "Message opened in your SMS app. It is delivered only after you press Send there." to C.Warning
+                    sent == "failed" -> "Message NOT sent: WhatsApp / SMS could not be opened on this phone. Use Copy and send it another way." to C.Danger
+                    else -> "Message NOT sent yet. Send it to the owner with WhatsApp or SMS below." to C.Warning
+                }
+                Text(statusText, color = statusColor, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth().background(statusColor.copy(alpha = .10f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (phone != null) {
+                        ActionTile("WhatsApp", Icons.AutoMirrored.Filled.Send, C.Teal, Modifier.weight(1f)) { sent = if (whatsapp(ctx, phone, msg)) "whatsapp" else "failed" }
+                        ActionTile("SMS", Icons.Filled.Sms, C.Info, Modifier.weight(1f)) { sent = if (sms(ctx, phone, msg)) "sms" else "failed" }
+                    }
+                    ActionTile("Copy", Icons.Filled.ContentCopy, C.Brand, Modifier.weight(1f)) { copyText(ctx, "Message for the owner", msg) }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.Button(onClick = onDone) { Text("Done") } })
 }

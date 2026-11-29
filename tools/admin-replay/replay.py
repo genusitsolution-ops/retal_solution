@@ -14,11 +14,19 @@ MESSAGES = {
     ("admin/payments.php", "approve"): "Payment approved. The plan is active.", ("admin/payments.php", "reject"): "Payment rejected. The owner was notified.",
     ("admin/payments.php", "remarks"): "Remarks saved.",
     ("admin/vendors.php", "create_independent"): "Vendor registered.", ("admin/vendors.php", "update_independent"): "Vendor updated.",
+    ("admin/owners.php", "reset_password"): "Password reset. The owner must set a new password at the next sign-in.",
     ("admin/vendors.php", "set_status"): "Vendor status updated.", ("admin/vendors.php", "reset_password"): "New temporary password created.",
 }
 # answers that carry data (the real server returns these; the password is a made-up test value)
+def b_weak(pw):
+    import re as _re
+    return bool(pw) and (len(pw) < 8 or not _re.search(r"[A-Za-z]", pw) or not _re.search(r"\d", pw) or " " in pw)
+
 DATA = {("admin/vendors.php", "create_independent"): lambda b: {"id": 101, "vendor_code": "VEN10101", "mobile": b.get("mobile", ""), "password": "TEMP8421"},
-        ("admin/vendors.php", "reset_password"): lambda b: {"id": b.get("id"), "password": "RSTX5521"}}
+        ("admin/vendors.php", "reset_password"): lambda b: {"id": b.get("id"), "password": "RSTX5521"},
+        # owner password reset: a typed password is never echoed back; a generated one is returned once
+        ("admin/owners.php", "reset_password"): lambda b: dict({"id": b.get("id"), "phone": "9000000002", "generated": not b.get("password")},
+                                                              **({} if b.get("password") else {"password": "QWER@4821"}))}
 REQUIRED = {("admin/signups.php", "reject"): "reason", ("admin/payments.php", "reject"): "reason", ("admin/vendors.php", "reverse"): "reason",
             ("admin/vendors.php", "pay_month"): "payout_reference"}
 
@@ -60,6 +68,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(422, {"status": "error", "code": "VALIDATION", "message": "Missing " + need})
         if (path, a) == ("admin/payments.php", "approve") and not body.get("verified"):
             return self.send(422, {"status": "error", "code": "VALIDATION", "message": "Confirm that you found this payment in your bank or UPI statement."})
+        if (path, a) == ("admin/owners.php", "reset_password") and b_weak(body.get("password")):
+            return self.send(422, {"status": "error", "code": "VALIDATION", "message": "Use 8 to 64 characters with letters and numbers, without spaces."})
         if (path, a) == ("admin/vendors.php", "set_status") and body.get("status") == "suspended" and not str(body.get("reason", "")).strip():
             return self.send(422, {"status": "error", "code": "VALIDATION", "message": "Missing reason"})
         if (path, a) in (("admin/vendors.php", "create_independent"), ("admin/vendors.php", "update_independent")):
