@@ -369,12 +369,12 @@ fun FormDialog(
     title: String, fields: List<Field>, confirm: String, onSubmit: (Map<String, String>) -> Unit, onDismiss: () -> Unit,
     intro: String? = null, checks: List<Triple<String, String, Boolean>> = emptyList(), requiredChecks: Set<String> = emptySet(),
     options: Triple<String, String, List<Pair<String, String>>>? = null, danger: Boolean = false,
-    requiredWhen: Map<String, Set<String>> = emptyMap(),
+    requiredWhen: Map<String, Set<String>> = emptyMap(), visibleWhen: Map<String, Set<String>> = emptyMap(),
 ) {
     val values = remember { fields.associate { it.key to mutableStateOf(it.initial) } }
     val ticks = remember { checks.associate { it.first to mutableStateOf(it.third) } }
     var choice by remember { mutableStateOf(options?.second ?: "") }
-    fun required(f: Field) = f.required || (requiredWhen[f.key]?.contains(choice) == true)
+    fun required(f: Field) = (f.required || (requiredWhen[f.key]?.contains(choice) == true)) && (visibleWhen[f.key]?.contains(choice) ?: true)
     val ok = fields.all { !required(it) || values[it.key]!!.value.isNotBlank() } && requiredChecks.all { ticks[it]?.value == true }
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text(title) }, containerColor = Color.White,
@@ -385,7 +385,7 @@ fun FormDialog(
                     Text(options.first, style = MaterialTheme.typography.labelMedium, color = C.Muted)
                     Chips(options.third, choice) { choice = it }
                 }
-                fields.forEach { f ->
+                fields.filter { visibleWhen[it.key]?.contains(choice) ?: true }.forEach { f ->
                     OutlinedTextField(
                         value = values[f.key]!!.value, onValueChange = { values[f.key]!!.value = it },
                         label = { Text(f.label + if (required(f)) " *" else "") },

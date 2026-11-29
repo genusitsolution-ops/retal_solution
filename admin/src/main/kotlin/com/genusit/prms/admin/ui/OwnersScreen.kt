@@ -109,7 +109,7 @@ fun OwnerDetailScreen(nav: NavHostController, id: Int) {
             intro = "The owner is signed out on every device and must choose a new password at the next sign-in. " +
                 "The current password is never shown. You can send the new one to the owner's mobile after this.",
             options = Triple("New password", "generate", listOf("generate" to "Generate secure", "set" to "Type one")),
-            requiredWhen = mapOf("password" to setOf("set")),
+            requiredWhen = mapOf("password" to setOf("set")), visibleWhen = mapOf("password" to setOf("set")),
             onSubmit = { v ->
                 val typed = if (v["_choice"] == "set") v["password"].orEmpty() else ""
                 vm.act({
