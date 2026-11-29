@@ -122,6 +122,9 @@ fun PaymentDetailScreen(nav: NavHostController, id: Int) {
     var fullScreen by remember { mutableStateOf(false) }
     Messages(vm.messages)
     val p = (state as? Load.Data)?.value
+    var waNote by remember { mutableStateOf<String?>(null) }
+    val snack = LocalSnack.current
+    LaunchedEffect(waNote) { waNote?.let { snack.showSnackbar(it); waNote = null } }
 
     LaunchedEffect(p?.id, p?.hasScreenshot) {
         if (p != null && p.hasScreenshot && shot == null) {
@@ -138,9 +141,9 @@ fun PaymentDetailScreen(nav: NavHostController, id: Int) {
         val checks = mutableListOf(Triple("verified", "I found this payment of ${money(p.amount)} (UTR ${p.utr}) in the bank / UPI statement", false))
         if (p.checks.shortPaid) checks += Triple("accept", "Accept the difference: paid ${money(p.amount)}, invoice ${money(p.invoiceTotal)}", false)
         FormDialog("Approve payment?", listOf(Field("note", "Note for the record", multiline = true)), "Approve",
-            intro = "Approving marks invoice ${p.invoice.number ?: ""} paid and activates the ${p.invoice.requestedPackage ?: "requested"} plan for ${p.owner.name}. A screenshot alone is not proof.",
+            intro = "Approving marks invoice ${p.invoice.number ?: ""} paid and activates the ${p.invoice.requestedPackage ?: "requested"} plan for ${p.owner.name}. A confirmation is sent by WhatsApp. A screenshot alone is not proof.",
             checks = checks, requiredChecks = if (p.checks.shortPaid) setOf("verified", "accept") else setOf("verified"),
-            onSubmit = { v -> vm.act({ api.approvePayment(p.id, v["note"]!!, v["accept"] == "1") }) }, onDismiss = { approve = false })
+            onSubmit = { v -> vm.act({ val (m, w) = api.approvePaymentWithMessage(p.id, v["note"]!!, v["accept"] == "1"); m + waShort(w) }) }, onDismiss = { approve = false })
     }
     if (reject && p != null) {
         FormDialog("Reject payment?", listOf(Field("reason", "Reason (sent to the owner)", required = true, multiline = true, hint = "e.g. Not found in the bank statement")),
@@ -187,6 +190,18 @@ fun PaymentDetailScreen(nav: NavHostController, id: Int) {
                                 if (o.status != null) CheckLine(o.status == "success", "Status on screenshot: ${o.status}")
                             }
                             SmallText("Not proof of payment — always check your bank / UPI statement for this UTR and amount.", C.Warning)
+                        }
+                    }
+                }
+                // 1.3.0: payment-approved WhatsApp message (only approved payments have one)
+                if (d.status == "approved") item(key = "wa") {
+                    val w = d.whatsapp
+                    if (w != null) WaStatusCard(api, "WhatsApp confirmation", w) { _, m -> waNote = m; vm.load(showSpinner = false) }
+                    else AppCard {
+                        Column {
+                            SectionTitle("WhatsApp confirmation")
+                            SmallText("No confirmation message was made for this payment (approved before this feature).")
+                            ActionRow { OutlinedButton(onClick = { vm.act({ api.waNotify("payment_approved", d.id).first }) }, enabled = !busy) { Text("Send confirmation") } }
                         }
                     }
                 }

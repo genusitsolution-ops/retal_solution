@@ -146,6 +146,7 @@ fun Home() {
                 composable("vendor/new") { VendorFormScreen(nav, null) }
                 composable("vendor/{id}/edit", listOf(navArgument("id") { type = NavType.IntType })) { VendorFormScreen(nav, it.arguments!!.getInt("id")) }
                 composable("vendor/{id}", listOf(navArgument("id") { type = NavType.IntType })) { VendorDetailScreen(nav, it.arguments!!.getInt("id")) }
+                composable("promo") { PromoScreen(nav) }
                 composable("payment/{id}", listOf(navArgument("id") { type = NavType.IntType })) { PaymentDetailScreen(nav, it.arguments!!.getInt("id")) }
             }
         }

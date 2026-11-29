@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.genusit.prms.admin.net.Signup
+import com.genusit.prms.admin.net.WaMessage
 
 /** Owner registrations from the mobile app: approve (activates + starts the trial) or reject with a reason. */
 @Composable
@@ -31,12 +32,18 @@ fun SignupsScreen(nav: NavHostController) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     var approve by remember { mutableStateOf<Signup?>(null) }
     var reject by remember { mutableStateOf<Signup?>(null) }
+    // 1.3.0: after approving, the result of the activation WhatsApp message (the approval itself is already done)
+    var approved by remember { mutableStateOf<Pair<String, WaMessage?>?>(null) }
     Messages(vm.messages)
     LaunchedEffect(Unit) { vm.load(showSpinner = false) }
 
     approve?.let { s ->
-        ConfirmDialog("Approve ${s.fullName}?", "The owner account becomes active, the free trial starts and the referral (if any) is recorded. The owner can sign in right away.",
-            "Approve", onConfirm = { vm.act({ api.approveSignup(s.id) }) }, onDismiss = { approve = null })
+        ConfirmDialog("Approve ${s.fullName}?", "The owner account becomes active, the free trial starts and the referral (if any) is recorded. The owner can sign in right away. An activation message is sent by WhatsApp.",
+            "Approve", onConfirm = { vm.act({ val (m, w) = api.approveSignupWithMessage(s.id); approved = s.fullName to w; m }) }, onDismiss = { approve = null })
+    }
+    approved?.let { (name, w) ->
+        WaResultDialog("$name approved", "The owner account is active and the owner can sign in. The activation message is sent by WhatsApp to the registered mobile.",
+            api, w) { approved = null }
     }
     reject?.let { s ->
         FormDialog("Reject ${s.fullName}?", listOf(Field("reason", "Reason", required = true, multiline = true, hint = "e.g. Duplicate or incomplete details")),

@@ -102,6 +102,9 @@ fun OwnerDetailScreen(nav: NavHostController, id: Int) {
     var resetDone by remember { mutableStateOf<ResetDone?>(null) }
     Messages(vm.messages)
     val o = (state as? Load.Data)?.value
+    var waNote by remember { mutableStateOf<String?>(null) }
+    val snack = LocalSnack.current
+    LaunchedEffect(waNote) { waNote?.let { snack.showSnackbar(it); waNote = null } }
 
     if (askReset && o != null) {
         FormDialog("Reset password of ${o.fullName}", listOf(Field("password", "New password", keyboard = KeyboardType.Password,
@@ -160,6 +163,19 @@ fun OwnerDetailScreen(nav: NavHostController, id: Int) {
                             if (d.signupStatus != "pending") ActionRow {
                                 RedOutlineButton("Reset password", enabled = !busy, modifier = Modifier.fillMaxWidth()) { askReset = true }
                             }
+                        }
+                    }
+                }
+                // 1.3.0: account-activation WhatsApp message
+                d.whatsappActivation?.let { w -> item(key = "wa") {
+                    WaStatusCard(api, "WhatsApp activation message", w) { _, m -> waNote = m; vm.load(showSpinner = false) }
+                } }
+                if (d.whatsappActivation == null && d.signup?.status == "approved" && d.status == "active") item(key = "wa") {
+                    AppCard {
+                        Column {
+                            SectionTitle("WhatsApp activation message")
+                            SmallText("No activation message was made for this owner (approved before this feature).")
+                            ActionRow { androidx.compose.material3.OutlinedButton(onClick = { vm.act({ api.waNotify("owner_approved", d.id).first }) }, enabled = !busy) { Text("Send activation message") } }
                         }
                     }
                 }

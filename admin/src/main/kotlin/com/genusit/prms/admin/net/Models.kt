@@ -97,6 +97,8 @@ object FlexInt : KSerializer<Int> {
     @SerialName("recent_payments") val recentPayments: List<OwnerPaymentBrief> = emptyList(),
     /** The password was reset by the Super Admin and the owner has not set a new one yet. */
     @SerialName("must_change_password") val mustChangePassword: Boolean = false,
+    /** 1.3.0: the account-activation WhatsApp message (null when none was made). */
+    @SerialName("whatsapp_activation") val whatsappActivation: WaMessage? = null,
 )
 /** Answer to "reset_password" for an owner. [password] is only there when the server generated it (shown once). */
 @Serializable data class OwnerPasswordReset(val id: Int = 0, val phone: String? = null, val generated: Boolean = true, val password: String? = null)
@@ -204,6 +206,8 @@ fun payoutMethodLabel(m: String?): String = when (m) { "upi" -> "UPI"; "bank" ->
     @SerialName("reviewed_at") val reviewedAt: String? = null, @SerialName("reviewer_name") val reviewerName: String? = null,
     @SerialName("gateway_status") val gatewayStatus: String? = null, @SerialName("has_screenshot") val hasScreenshot: Boolean = false,
     val owner: PaymentOwner = PaymentOwner(), val invoice: PaymentInvoice = PaymentInvoice(), val checks: PaymentChecks = PaymentChecks(),
+    /** 1.3.0: the payment-approved WhatsApp message (only for approved payments). */
+    val whatsapp: WaMessage? = null,
 )
 @Serializable data class PaymentOwner(val id: Int = 0, val name: String = "", val username: String? = null, val phone: String? = null,
                                       val email: String? = null, val status: String? = null)
@@ -221,3 +225,28 @@ fun payoutMethodLabel(m: String?): String = when (m) { "upi" -> "UPI"; "bank" ->
     @SerialName("amount_matches") val amountMatches: Boolean? = null, @SerialName("paid_on") val paidOn: String? = null,
     val status: String? = null, val app: String? = null,
 )
+
+/* ── WhatsApp messages (1.3.0). Sent by the server; the app never holds the WhatsApp token. ── */
+@Serializable data class WaMessage(
+    val id: Int = 0, val kind: String = "", @SerialName("ref_id") val refId: Int? = null, @SerialName("owner_id") val ownerId: Int? = null,
+    val phone: String = "", @SerialName("registered_status") val registeredStatus: String? = null, val status: String = "",
+    @SerialName("status_label") val statusLabel: String? = null, val error: String? = null, val attempts: Int = 0, val body: String = "",
+    @SerialName("created_at") val createdAt: String? = null, @SerialName("sent_at") val sentAt: String? = null,
+    @SerialName("can_retry") val canRetry: Boolean = false,
+) {
+    val kindLabel: String get() = when (kind) { "owner_approved" -> "Account activated"; "payment_approved" -> "Payment approved"; "promo" -> "Promotional"; else -> kind }
+    /** Delivered as far as the server knows (sent / delivered / read). "manual" is never counted as sent. */
+    val isSent: Boolean get() = status in setOf("sent", "delivered", "read")
+}
+@Serializable data class WaHistory(val configured: Boolean = false, val messages: List<WaMessage> = emptyList())
+@Serializable data class WaSettings(
+    val configured: Boolean = false, val provider: String = "none", @SerialName("country_code") val countryCode: String = "91",
+    @SerialName("promo_message") val promoMessage: String = "", @SerialName("promo_play_url") val promoPlayUrl: String = "",
+    @SerialName("promo_website_url") val promoWebsiteUrl: String = "", @SerialName("promo_image_url") val promoImageUrl: String = "",
+    val support: String = "", val preview: String = "",
+)
+/** Registration check: "registered", "not_registered" or "invalid". Only name and account status are given. */
+@Serializable data class RegCheck(val result: String = "", val phone: String? = null, @SerialName("opted_out") val optedOut: Boolean = false, val owner: RegOwner? = null)
+@Serializable data class RegOwner(val id: Int = 0, val name: String = "", @SerialName("account_status") val accountStatus: String = "")
+@Serializable data class WaOptouts(val optouts: List<WaOptout> = emptyList())
+@Serializable data class WaOptout(val phone: String = "", val reason: String? = null, val source: String = "admin", @SerialName("created_at") val createdAt: String? = null)

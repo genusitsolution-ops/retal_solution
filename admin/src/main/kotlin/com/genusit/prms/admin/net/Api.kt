@@ -102,6 +102,11 @@ class AdminApi(baseUrl: String, private val tokenProvider: () -> String?, client
 
     suspend fun signups(status: String) = get(SignupList.serializer(), "admin/signups.php", mapOf("status" to status))
     suspend fun approveSignup(id: Int) = post("admin/signups.php", buildJsonObject { put("action", "approve"); put("id", id) })
+    /** Approve, and the server's WhatsApp activation message (null if the server could not make one). */
+    suspend fun approveSignupWithMessage(id: Int): Pair<String, WaMessage?> {
+        val (msg, data) = postFull("admin/signups.php", buildJsonObject { put("action", "approve"); put("id", id) })
+        return msg to waIn(data)
+    }
     suspend fun rejectSignup(id: Int, reason: String) = post("admin/signups.php", buildJsonObject { put("action", "reject"); put("id", id); put("reason", reason) })
 
     suspend fun owners(q: String, status: String) = get(OwnerList.serializer(), "admin/owners.php", mapOf("q" to q, "status" to status))
@@ -159,8 +164,48 @@ class AdminApi(baseUrl: String, private val tokenProvider: () -> String?, client
     suspend fun approvePayment(id: Int, note: String, acceptDifference: Boolean) = post("admin/payments.php", buildJsonObject {
         put("action", "approve"); put("id", id); put("verified", true); put("note", note); put("accept_difference", acceptDifference)
     })
+    /** Approve, and the server's WhatsApp payment-confirmation message (null if the server could not make one). */
+    suspend fun approvePaymentWithMessage(id: Int, note: String, acceptDifference: Boolean): Pair<String, WaMessage?> {
+        val (msg, data) = postFull("admin/payments.php", buildJsonObject {
+            put("action", "approve"); put("id", id); put("verified", true); put("note", note); put("accept_difference", acceptDifference)
+        })
+        return msg to waIn(data)
+    }
     suspend fun rejectPayment(id: Int, reason: String) = post("admin/payments.php", buildJsonObject { put("action", "reject"); put("id", id); put("reason", reason) })
     suspend fun paymentRemarks(id: Int, remarks: String) = post("admin/payments.php", buildJsonObject { put("action", "remarks"); put("id", id); put("remarks", remarks) })
+
+    // ── WhatsApp (1.3.0): all sending happens on the server; no WhatsApp credentials are in the app ──
+    private fun waIn(data: JsonElement): WaMessage? = (data as? JsonObject)?.get("whatsapp")?.takeIf { it is JsonObject }
+        ?.let { AdminJson.decodeFromJsonElement(WaMessage.serializer(), it) }
+    private fun waRow(data: JsonElement): WaMessage = AdminJson.decodeFromJsonElement(WaMessage.serializer(), data)
+
+    suspend fun waSettings() = get(WaSettings.serializer(), "admin/whatsapp.php", mapOf("settings" to "1"))
+    suspend fun waCheck(number: String, cc: String) = get(RegCheck.serializer(), "admin/whatsapp.php", mapOf("check" to number, "cc" to cc))
+    suspend fun waHistory(kind: String = "") = get(WaHistory.serializer(), "admin/whatsapp.php", mapOf("history" to "1", "kind" to kind))
+    suspend fun waOptouts() = get(WaOptouts.serializer(), "admin/whatsapp.php", mapOf("optouts" to "1"))
+    suspend fun saveWaPromo(message: String, playUrl: String, websiteUrl: String, imageUrl: String): Pair<String, WaSettings> {
+        val (msg, data) = postFull("admin/whatsapp.php", buildJsonObject {
+            put("action", "save_promo"); put("promo_message", message); put("promo_play_url", playUrl); put("promo_website_url", websiteUrl); put("promo_image_url", imageUrl)
+        })
+        return msg to AdminJson.decodeFromJsonElement(WaSettings.serializer(), data)
+    }
+    /** Server refuses with INVALID_NUMBER, CONSENT_REQUIRED, OPTED_OUT, or DUPLICATE (same number in 24 h; send again with [confirmDuplicate]). */
+    suspend fun sendPromo(phone: String, cc: String, consent: Boolean, confirmDuplicate: Boolean): Pair<String, WaMessage> {
+        val (msg, data) = postFull("admin/whatsapp.php", buildJsonObject {
+            put("action", "send_promo"); put("phone", phone); put("cc", cc); put("consent", consent); put("confirm_duplicate", confirmDuplicate)
+        })
+        return msg to waRow(data)
+    }
+    /** Sends a pending / failed message again (the server refuses one that was already sent). */
+    suspend fun waRetry(id: Int): Pair<String, WaMessage> = postFull("admin/whatsapp.php", buildJsonObject { put("action", "retry"); put("id", id) }).let { it.first to waRow(it.second) }
+    /** Records that the admin opened WhatsApp on this phone with the text (status "manual", not "sent"). */
+    suspend fun waManual(id: Int): Pair<String, WaMessage> = postFull("admin/whatsapp.php", buildJsonObject { put("action", "manual"); put("id", id) }).let { it.first to waRow(it.second) }
+    /** Makes the activation / payment message when none exists yet (e.g. approved before 1.3.0). Never a duplicate. */
+    suspend fun waNotify(kind: String, refId: Int): Pair<String, WaMessage> =
+        postFull("admin/whatsapp.php", buildJsonObject { put("action", "notify"); put("kind", kind); put("ref_id", refId) }).let { it.first to waRow(it.second) }
+    suspend fun waOptout(phone: String, cc: String, reason: String) =
+        post("admin/whatsapp.php", buildJsonObject { put("action", "optout"); put("phone", phone); put("cc", cc); put("reason", reason) })
+    suspend fun waOptin(phone: String, cc: String) = post("admin/whatsapp.php", buildJsonObject { put("action", "optin"); put("phone", phone); put("cc", cc) })
 
     /** The payment screenshot as bytes (image or PDF) with its content type. */
     suspend fun screenshot(id: Int): Pair<ByteArray, String> = withContext(Dispatchers.IO) {

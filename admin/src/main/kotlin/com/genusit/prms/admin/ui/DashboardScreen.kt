@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AddBusiness
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ReceiptLong
@@ -36,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -88,6 +91,20 @@ fun DashboardScreen(nav: NavHostController, onCounts: (Int, Int) -> Unit, onSign
                         Quick("Approvals", Icons.Filled.HowToReg) { openTab("approvals") }
                         Quick("Verify payments", Icons.Filled.Payments) { openTab("payments") }
                         Quick("Owners", Icons.Filled.People) { openTab("owners") }
+                    }
+                }
+                // 1.3.0: Promotional WhatsApp — its own module, separate from approvals and payments
+                item(key = "promo") {
+                    AppCard(Modifier.testTag("dash_promo"), onClick = { nav.navigate("promo") }, padding = 14) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(Icons.Filled.Campaign, C.Success)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Promotional WhatsApp", fontWeight = FontWeight.SemiBold, color = C.Ink)
+                                SmallText("Send the app and website links to a new contact")
+                            }
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = C.Muted)
+                        }
                     }
                 }
                 item { OwnersByStatus(d) { openTab("owners") } }
