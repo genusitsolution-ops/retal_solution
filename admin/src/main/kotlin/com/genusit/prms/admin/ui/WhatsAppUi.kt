@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import com.genusit.prms.admin.net.AdminApi
 import com.genusit.prms.admin.net.ApiException
@@ -96,6 +98,7 @@ fun WaStatusCard(api: AdminApi, title: String, m: WaMessage, onChanged: (WaMessa
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 /** Shown right after an owner is approved: the approval is done; this is only the message's result. */
 @Composable
 fun WaResultDialog(title: String, intro: String, api: AdminApi, initial: WaMessage?, onDone: () -> Unit) {
@@ -103,7 +106,8 @@ fun WaResultDialog(title: String, intro: String, api: AdminApi, initial: WaMessa
     var note by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = {}, containerColor = Color.White, title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // a dialog is its own window: its test tags need their own flag (no effect for users)
+            Column(Modifier.semantics { testTagsAsResourceId = true }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(intro, color = C.Muted, style = MaterialTheme.typography.bodyMedium)
                 val cur = m
                 if (cur == null) {
