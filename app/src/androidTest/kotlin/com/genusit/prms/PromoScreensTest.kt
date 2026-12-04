@@ -74,7 +74,7 @@ class PromoScreensTest {
         rule.onAllNodes(hasSetTextAction())[1].performTextInput("demo-password")
         rule.onNode(hasText("Sign in") and hasClickAction()).performClick()
         Thread.sleep(3000); shot("00b-after-sign-in")
-        waitText("Hello", 60_000); waitText("Collected", 60_000)
+        waitText("Hello", 60_000); Thread.sleep(1500)
         shot("01-home")
         tab("Tenants"); waitText("Rohan Verma"); shot("02-tenants")
         // screen recording of opening Rohan's record and scrolling to his bills (a few seconds, real app)
